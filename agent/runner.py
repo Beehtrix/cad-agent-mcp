@@ -78,7 +78,14 @@ async def _call(client, name, args, timeout_s):
     text = res.content[0].text if res.content else ""
     if res.is_error:
         return {"ok": False, "error": text or f"{name} failed"}
-    return json.loads(text)
+    try:
+        out = json.loads(text)
+    except json.JSONDecodeError:
+        detail = f"non-JSON response: {text[:200]}" if text else "empty response"
+        return {"ok": False, "error": f"{name} returned {detail}"}
+    if not isinstance(out, dict):
+        return {"ok": False, "error": f"{name} returned non-object JSON"}
+    return out
 
 
 async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = ROOT / "traces",
