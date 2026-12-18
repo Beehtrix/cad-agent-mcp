@@ -62,3 +62,15 @@ def test_tool_returns_empty_or_non_json_is_fed_back_as_error(monkeypatch, bad):
     assert res.stop_reason == "done"
     tool = [s for s in res.spans if s["type"] == "tool"][0]
     assert not tool["ok"] and "box returned" in tool["error"]
+
+
+def test_malformed_export_reply_is_a_finalization_failure(monkeypatch):
+    responses = {
+        "new_part": FakeResult(json.dumps({"ok": True})),
+        "measure": FakeResult(json.dumps({"ok": True, "state": {"bodies": {"b1": {}}}})),
+        "export": FakeResult("not json"),
+    }
+    monkeypatch.setattr(runner, "Client", lambda server: FakeClient(responses))
+    res = anyio.run(lambda: run_task(["plate"], RunConfig(), trace_dir=None, server=object(), chat=scripted(reply())))
+    assert res.stop_reason == "finalize_error: ValueError"
+    assert res.files == {}

@@ -189,8 +189,9 @@ async def run_task(prompts: list[str], cfg: RunConfig, trace_dir: Path | None = 
             if result.state["bodies"]:
                 for fmt in ("step", "stl", "png"):
                     out = await _call(client, "export", {"fmt": fmt}, cfg.tool_timeout_s)
-                    if out["ok"]:
-                        result.files[fmt] = out["path"]
+                    if not out["ok"]:
+                        raise ValueError(out.get("error", f"export {fmt} failed"))
+                    result.files[fmt] = out["path"]
         except (TimeoutError, ValueError, KeyError) as e:
             result.stop_reason = f"finalize_error: {type(e).__name__}"
     result.spans = tracer.spans
